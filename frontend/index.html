@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Almacén — Gestión de productos</title>
+  <link rel="stylesheet" href="./src/styles/styles.css" />
+</head>
+
+<body>
+  <div class="page-shell">
+    <header class="app-header">
+      <div class="header-copy">
+        <h1>Productos</h1>
+        <p class="subtitle">Control y gestión de inventario del almacén</p>
+      </div>
+      <button id="btn-nuevo" type="button" class="btn btn-primary">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round">
+          <path d="M8 3.25v9.5M3.25 8h9.5" />
+        </svg>
+        Nuevo producto
+      </button>
+    </header>
+
+    <main class="main-content">
+      <section class="summary-bar" aria-label="Resumen de inventario">
+        <div class="summary-item">
+          <span class="summary-label">Total</span>
+          <strong id="stat-total" class="summary-value">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Activos</span>
+          <strong id="stat-activos" class="summary-value">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Stock bajo (&le; 5)</span>
+          <strong id="stat-bajo-stock" class="summary-value">—</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Valor en inventario</span>
+          <strong id="stat-valor" class="summary-value">—</strong>
+        </div>
+      </section>
+
+      <section class="toolbar" aria-label="Búsqueda y filtros">
+        <div class="search-field">
+          <svg class="search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
+            stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="7.25" cy="7.25" r="4.75" />
+            <path d="m11 11 2.75 2.75" />
+          </svg>
+          <input id="search-input" type="search" placeholder="Buscar por SKU, nombre o descripción..."
+            autocomplete="off" />
+        </div>
+
+        <div class="filter-group">
+          <label class="sr-only" for="filter-categoria">Filtrar por categoría</label>
+          <select id="filter-categoria">
+            <option value="">Todas las categorías</option>
+          </select>
+
+          <label class="sr-only" for="filter-estado">Filtrar por estado</label>
+          <select id="filter-estado">
+            <option value="">Todos los estados</option>
+            <option value="true">Activos</option>
+            <option value="false">Inactivos</option>
+          </select>
+
+          <button id="btn-refresh" type="button" class="btn btn-secondary btn-icon-label" title="Recargar listado">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5" />
+              <path d="M13.5 2.5v3h-3" />
+            </svg>
+            <span>Actualizar</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="error-banner" class="error-banner" role="alert" hidden>
+        <span id="error-banner-text"></span>
+        <button id="btn-retry" type="button" class="btn btn-secondary btn-sm">
+          Reintentar
+        </button>
+      </section>
+
+      <section class="table-section" aria-label="Listado de productos">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">SKU</th>
+                <th scope="col">Producto</th>
+                <th scope="col">Categoría</th>
+                <th scope="col" class="text-right">Precio</th>
+                <th scope="col" class="text-right">Stock</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="productos-tbody">
+              <tr>
+                <td colspan="7" class="table-state">
+                  <span class="spinner" aria-hidden="true"></span>
+                  Cargando productos...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="table-footer">
+          <span id="table-count" class="muted">Cargando...</span>
+          <button id="btn-clear-filters" type="button" class="btn-link" hidden>
+            Limpiar filtros
+          </button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="producto-dialog" class="modal" aria-labelledby="dialog-title">
+    <form id="producto-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <div>
+          <h2 id="dialog-title">Nuevo producto</h2>
+          <p id="dialog-subtitle" class="modal-subtitle">
+            Completa la información para registrar un producto en el inventario.
+          </p>
+        </div>
+        <button id="btn-close-dialog" type="button" class="icon-btn" aria-label="Cerrar ventana">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div id="form-alert" class="form-alert" role="alert" hidden></div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="input-sku">SKU <span class="required">*</span></label>
+            <input id="input-sku" name="sku" type="text" maxlength="30" required placeholder="Ej. HER-001"
+              class="font-mono" autocomplete="off" />
+            <span class="field-error" data-error-for="sku"></span>
+          </div>
+
+          <div class="field">
+            <label for="input-categoria">Categoría <span class="required">*</span></label>
+            <input id="input-categoria" name="categoria" type="text" maxlength="60" required value="General"
+              list="categorias-list" placeholder="Ej. Herramientas" autocomplete="off" />
+            <datalist id="categorias-list"></datalist>
+            <span class="field-error" data-error-for="categoria"></span>
+          </div>
+
+          <div class="field field-full">
+            <label for="input-nombre">Nombre <span class="required">*</span></label>
+            <input id="input-nombre" name="nombre" type="text" maxlength="120" required
+              placeholder="Ej. Taladro percutor 1/2 pulgada" autocomplete="off" />
+            <span class="field-error" data-error-for="nombre"></span>
+          </div>
+
+          <div class="field">
+            <label for="input-precio">Precio (MXN) <span class="required">*</span></label>
+            <input id="input-precio" name="precio" type="number" min="0.01" max="99999999.99" step="0.01" required
+              placeholder="0.00" />
+            <span class="field-error" data-error-for="precio"></span>
+          </div>
+
+          <div class="field">
+            <label for="input-stock">Stock <span class="required">*</span></label>
+            <input id="input-stock" name="stock" type="number" min="0" max="2147483647" step="1" required value="0" />
+            <span class="field-error" data-error-for="stock"></span>
+          </div>
+
+          <div class="field field-full">
+            <label for="input-descripcion">Descripción</label>
+            <textarea id="input-descripcion" name="descripcion" rows="3"
+              placeholder="Detalles opcionales, marca, modelo o presentación..."></textarea>
+            <span class="field-error" data-error-for="descripcion"></span>
+          </div>
+
+          <div class="field field-full switch-row">
+            <label class="switch-label" for="input-activo">
+              <span class="switch-text">
+                <strong>Producto activo</strong>
+                <small>Los productos inactivos permanecen registrados en el historial.</small>
+              </span>
+              <span class="switch">
+                <input id="input-activo" name="activo" type="checkbox" checked />
+                <span class="switch-track"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-cancel-dialog" type="button" class="btn btn-secondary">
+          Cancelar
+        </button>
+        <button id="btn-submit-dialog" type="submit" class="btn btn-primary">
+          Crear producto
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal modal-sm" aria-labelledby="confirm-title">
+    <div class="modal-surface">
+      <div class="modal-header">
+        <h2 id="confirm-title">Eliminar producto</h2>
+        <button id="btn-close-confirm" type="button" class="icon-btn" aria-label="Cerrar confirmación">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-copy">
+          ¿Seguro que deseas eliminar
+          <strong id="confirm-nombre"></strong>
+          (<span id="confirm-sku" class="font-mono"></span>)?
+        </p>
+        <p class="confirm-note">Esta acción eliminará el registro de forma permanente.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-confirm" type="button" class="btn btn-secondary">
+          Cancelar
+        </button>
+        <button id="btn-confirm-delete" type="button" class="btn btn-danger">
+          Eliminar producto
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="./src/components/app.js"></script>
+</body>
+
+</html>
